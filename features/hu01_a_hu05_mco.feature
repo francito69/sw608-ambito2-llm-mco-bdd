@@ -17,7 +17,7 @@ Característica: Motor determinístico MCO para Regresión Lineal Simple (HU-01 
   Escenario: Valores no numéricos en CSV (HU-01)
     Dado un CSV con el valor "abc" en la columna "horas"
     Cuando cargo el dataset para regresión lineal
-    Entonces el sistema reporta el error "columna \"horas\""
+    Entonces el sistema reporta el error "valor no numérico"
 
   Escenario: Varianza nula en X (HU-01)
     Dado un conjunto de datos donde todos los valores de X son iguales
