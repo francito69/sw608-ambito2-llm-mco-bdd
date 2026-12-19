@@ -558,3 +558,154 @@ document.getElementById('btn-check-local').addEventListener('click', checkLocalB
 renderInputTable();
 recompute();
 checkLocalBackend();
+
+/* ===================== INTERACTIVE ONBOARDING TOUR ===================== */
+const TOUR_STORAGE_KEY = 'sw608_onboarding_seen_v1';
+const TOUR_STEPS = [
+  {
+    selector: null,
+    title: 'Bienvenido a SW608U · Asistente LLM + MCO Probabilístico',
+    body: 'Esta aplicación resuelve el Ámbito 2 de CodeLAB-10d: los modelos LLM suelen equivocarse al hacer aritmética. Por eso aquí el LLM nunca calcula a mano; delega toda la matemática a herramientas determinísticas (float64 < 1e-9) y redacta la explicación paso a paso.',
+    tip: 'Usa "Siguiente" (o las flechas ← → del teclado) para recorrer cada panel en 30 segundos.',
+  },
+  {
+    selector: '#tour-dataset',
+    title: 'Paso 1: Elige un dominio, edita filas o sube un CSV',
+    body: 'Arranca con el dataset oficial de clase (4 estudiantes: horas → nota). Puedes cambiar en 1 clic a "Latencia API", probar casos límite como "Y Constante" o "Error: X Const.", editar cualquier número en vivo y definir qué valor X predecir junto al umbral P(Y ≥ u).',
+    tip: 'Prueba cambiar "Predecir X" a 5 y "Umbral" a 11 para ver el cálculo probabilístico oficial.',
+  },
+  {
+    selector: '#tour-llm',
+    title: 'Paso 2: Asistente LLM con Function Calling y Fidelidad',
+    body: 'Haz clic en "Ejecutar Tool Calling" para ver la resolución guiada paso a paso (HU-08). Debajo puedes abrir el "Inspector de Tool Calling" para auditar el JSON exacto devuelto por las herramientas y confirmar el sello verde "Fidelidad Verificada (< 1e-9)".',
+    tip: 'Funciona sin API key usando el explicador determinístico; si deseas, puedes conectar Gemini 2.5 Flash con tu clave propia.',
+  },
+  {
+    selector: '#tour-kpis',
+    title: 'Paso 3: Métricas Clave en Tiempo Real',
+    body: 'Resume los resultados críticos de un vistazo: la recta óptima MCO (Ŷ = 0.5 + 2.2·X), el coeficiente de determinación R² (93.1% explicado), el error MSE / σ̂ residual y la probabilidad estimada de superar tu umbral.',
+    tip: 'Cada cambio en la tabla de datos o en X actualiza las 4 tarjetas automáticamente.',
+  },
+  {
+    selector: '#tour-chart',
+    title: 'Paso 4: Gráfico Probabilístico + Comparador Perceptrón/GD',
+    body: 'No es solo una recta: la banda celeste es el Intervalo de Predicción 95% (incertidumbre ε ~ N(0, σ²)), la violeta es la Confianza 95%, las líneas rojas son los residuos (Y − Ŷ) y la línea ámbar es un Perceptrón entrenado por Descenso de Gradiente.',
+    tip: 'Mueve los sliders de "LR" y "Épocas" arriba a la derecha para ver cómo converge a MCO o diverge si el LR es muy alto.',
+  },
+  {
+    selector: '#tour-tabs',
+    title: 'Paso 5: Tablas Paso a Paso, Gherkin BDD y Backend Go',
+    body: 'Explora las 3 tablas exactas del laboratorio (MCO, Predicciones/MSE y SCT/R²) y la pestaña "Contrato Gherkin" con los 10/10 escenarios validados en Go (cucumber/godog). Si levantas el servidor Go local, pulsa "Conectar Go Local" arriba.',
+    tip: 'Puedes volver a abrir este recorrido en cualquier momento desde el botón "Guía Interactiva".',
+  },
+];
+
+let tourIndex = -1;
+
+function positionTourPopover(targetEl) {
+  const highlight = document.getElementById('tour-highlight');
+  const backdrop = document.getElementById('tour-backdrop');
+  const pop = document.getElementById('tour-popover');
+
+  if (!targetEl) {
+    highlight.hidden = true;
+    backdrop.hidden = false;
+    pop.style.left = `${Math.max(12, (window.innerWidth - pop.offsetWidth) / 2)}px`;
+    pop.style.top = `${Math.max(24, (window.innerHeight - pop.offsetHeight) / 2)}px`;
+    return;
+  }
+
+  backdrop.hidden = true;
+  const r = targetEl.getBoundingClientRect();
+  const pad = 6;
+  highlight.hidden = false;
+  highlight.style.top = `${Math.max(4, r.top - pad)}px`;
+  highlight.style.left = `${Math.max(4, r.left - pad)}px`;
+  highlight.style.width = `${Math.min(window.innerWidth - 8, r.width + pad * 2)}px`;
+  highlight.style.height = `${Math.min(window.innerHeight - 8, r.height + pad * 2)}px`;
+
+  const popW = pop.offsetWidth || 380;
+  const popH = pop.offsetHeight || 240;
+  let left = r.left + r.width / 2 - popW / 2;
+  left = Math.max(12, Math.min(window.innerWidth - popW - 12, left));
+
+  let top = r.bottom + 14;
+  if (top + popH > window.innerHeight - 12) {
+    top = r.top - popH - 14;
+  }
+  if (top < 12) {
+    top = Math.max(12, window.innerHeight - popH - 16);
+  }
+  pop.style.left = `${left}px`;
+  pop.style.top = `${top}px`;
+}
+
+function renderTourStep(idx) {
+  tourIndex = idx;
+  const step = TOUR_STEPS[idx];
+  const pop = document.getElementById('tour-popover');
+  pop.hidden = false;
+
+  document.getElementById('tour-step-badge').textContent = `Paso ${idx + 1} de ${TOUR_STEPS.length}`;
+  document.getElementById('tour-title').textContent = step.title;
+  document.getElementById('tour-body').textContent = step.body;
+  document.getElementById('tour-tip').textContent = step.tip;
+  document.getElementById('tour-progress-bar').style.width = `${((idx + 1) / TOUR_STEPS.length) * 100}%`;
+  document.getElementById('tour-prev').disabled = idx === 0;
+  document.getElementById('tour-next').textContent = idx === TOUR_STEPS.length - 1 ? '¡Entendido, empezar!' : 'Siguiente';
+
+  const targetEl = step.selector ? document.querySelector(step.selector) : null;
+  if (targetEl) {
+    targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setTimeout(() => positionTourPopover(targetEl), 220);
+  } else {
+    positionTourPopover(null);
+  }
+}
+
+function startTour() {
+  renderTourStep(0);
+}
+
+function closeTour() {
+  tourIndex = -1;
+  document.getElementById('tour-backdrop').hidden = true;
+  document.getElementById('tour-highlight').hidden = true;
+  document.getElementById('tour-popover').hidden = true;
+  try { localStorage.setItem(TOUR_STORAGE_KEY, '1'); } catch {}
+}
+
+document.getElementById('btn-tour').addEventListener('click', startTour);
+document.getElementById('tour-close').addEventListener('click', closeTour);
+document.getElementById('tour-skip').addEventListener('click', closeTour);
+document.getElementById('tour-prev').addEventListener('click', () => {
+  if (tourIndex > 0) renderTourStep(tourIndex - 1);
+});
+document.getElementById('tour-next').addEventListener('click', () => {
+  if (tourIndex < TOUR_STEPS.length - 1) renderTourStep(tourIndex + 1);
+  else closeTour();
+});
+
+window.addEventListener('resize', () => {
+  if (tourIndex >= 0) {
+    const step = TOUR_STEPS[tourIndex];
+    positionTourPopover(step.selector ? document.querySelector(step.selector) : null);
+  }
+});
+
+window.addEventListener('keydown', (e) => {
+  if (tourIndex < 0) return;
+  if (e.key === 'Escape') closeTour();
+  if (e.key === 'ArrowRight') {
+    if (tourIndex < TOUR_STEPS.length - 1) renderTourStep(tourIndex + 1);
+    else closeTour();
+  }
+  if (e.key === 'ArrowLeft' && tourIndex > 0) renderTourStep(tourIndex - 1);
+});
+
+// Auto-launch on first visit
+try {
+  if (!localStorage.getItem(TOUR_STORAGE_KEY)) {
+    setTimeout(startTour, 450);
+  }
+} catch {}

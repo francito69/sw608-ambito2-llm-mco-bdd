@@ -30,6 +30,9 @@
         <span class="dot"></span>
         <span id="backend-label">Modo Online (Motor JS float64)</span>
       </span>
+      <button id="btn-tour" class="btn btn-primary" type="button" title="Abrir recorrido guiado paso a paso">
+        Guía Interactiva
+      </button>
       <button id="btn-check-local" class="btn btn-ghost" type="button" title="Conectar con http://localhost:8080">
         Conectar Go Local
       </button>
@@ -42,7 +45,7 @@
   <main class="workspace">
     <!-- LEFT COLUMN: Dataset, Controls & LLM Assistant (HU-08) -->
     <section class="panel panel-left">
-      <div class="card">
+      <div class="card" id="tour-dataset">
         <div class="card-header">
           <h2>1. Dataset &amp; Dominio (HU-01)</h2>
           <label class="btn btn-ghost btn-sm" for="csv-upload">Subir CSV</label>
@@ -84,7 +87,7 @@
         </div>
       </div>
 
-      <div class="card">
+      <div class="card" id="tour-llm">
         <div class="card-header">
           <h2>2. Asistente LLM con Function Calling (HU-08)</h2>
           <span id="fidelity-badge" class="badge badge-ok">Fidelidad Verificada (&lt; 1e-9)</span>
@@ -115,7 +118,7 @@
 
     <!-- RIGHT COLUMN: KPIs, Probabilistic Chart, GD Comparator & Tables -->
     <section class="panel panel-right">
-      <div class="kpi-grid">
+      <div class="kpi-grid" id="tour-kpis">
         <div class="kpi-card">
           <span class="kpi-label">Recta Óptima MCO</span>
           <strong id="kpi-eq" class="kpi-value mono">Ŷ = 0.5 + 2.2·X</strong>
@@ -138,7 +141,7 @@
         </div>
       </div>
 
-      <div class="card chart-card">
+      <div class="card chart-card" id="tour-chart">
         <div class="card-header">
           <div>
             <h2>Modelo Probabilístico: Y = β₀ + β₁X + ε, ε ~ N(0, σ²)</h2>
@@ -161,7 +164,7 @@
         <div id="gd-status" class="gd-status mono"></div>
       </div>
 
-      <div class="card">
+      <div class="card" id="tour-tabs">
         <div class="tabs" role="tablist">
           <button class="tab active" data-tab="mco" type="button" role="tab">Paso 1: Tabla MCO</button>
           <button class="tab" data-tab="mse" type="button" role="tab">Paso 2: Predicciones &amp; MSE</button>
@@ -172,6 +175,27 @@
       </div>
     </section>
   </main>
+
+  <!-- INTERACTIVE ONBOARDING TOUR OVERLAY -->
+  <div id="tour-backdrop" class="tour-backdrop" hidden></div>
+  <div id="tour-highlight" class="tour-highlight" hidden></div>
+  <aside id="tour-popover" class="tour-popover" role="dialog" aria-modal="true" aria-labelledby="tour-title" hidden>
+    <div class="tour-top">
+      <span id="tour-step-badge" class="badge badge-ok">Paso 1 de 6</span>
+      <button id="tour-close" class="btn-del" type="button" aria-label="Cerrar guía">×</button>
+    </div>
+    <h3 id="tour-title" class="tour-title"></h3>
+    <p id="tour-body" class="tour-body"></p>
+    <div id="tour-tip" class="tour-tip"></div>
+    <div class="tour-progress"><div id="tour-progress-bar" class="tour-progress-bar"></div></div>
+    <div class="tour-actions">
+      <button id="tour-skip" class="btn btn-ghost btn-sm" type="button">Omitir</button>
+      <div class="tour-nav">
+        <button id="tour-prev" class="btn btn-ghost btn-sm" type="button">Anterior</button>
+        <button id="tour-next" class="btn btn-primary btn-sm" type="button">Siguiente</button>
+      </div>
+    </div>
+  </aside>
 
   <script src="app.js"></script>
 </body>
